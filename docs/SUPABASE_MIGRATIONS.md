@@ -388,7 +388,7 @@ GRANT EXECUTE ON FUNCTION public.username_taken(text) TO authenticated;
 
 Already applied to prod. Adds `catalog_items.hidden boolean NOT NULL DEFAULT false` and enforces it server-side: the public-profile read policy, both item_reactions visibility policies, and the popular_items() aggregate all exclude hidden rows. Verified with a simulated JWT: another user reading a public catalog gets zero hidden items.
 
-## TV seasons, In Progress start date, user lists (migration `seasons_started_and_user_lists`)
+## TV seasons, In Progress start date, user lists (applied 2026-12-17 via MCP, migration `seasons_started_and_user_lists`)
 
 Adds `catalog_items.season` (each logged season is its own row) and `catalog_items.date_started` (stamped when an item moves to In Progress; powers the "stalled" callout on the dashboard). Creates `user_lists`, owner-only, holding title snapshots in a jsonb array so lists can include things not yet logged. The client only sends `season` / `date_started` when set and keeps lists in localStorage if the table is missing, so the app works on either side of this migration.
 
