@@ -200,7 +200,11 @@ export default function Dashboard() {
       </div>
 
       {/* ─── Insights — front and center + shareable ─── */}
-      <InsightsHero items={items} stats={{ total: stats.total, addedThisWeek, avgRating: stats.avgRating }} />
+      <InsightsHero
+        items={items}
+        stats={{ total: stats.total, addedThisWeek, avgRating: stats.avgRating }}
+        onOpenItem={(it) => setLightboxItemId(it.id)}
+      />
 
       {/* ─── This year: counts, top three, tap-through top ten ─── */}
       {items.length > 0 && <YearInReview items={items} onOpenItem={(it) => setLightboxItemId(it.id)} />}

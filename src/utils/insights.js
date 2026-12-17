@@ -103,6 +103,7 @@ export function computeInsights(items = []) {
     topGenre,
     fiveStars,
     fiveStarCount,
+    scope,
     totalFinished: finished.length,
     finishedThisYear: finishedThisYear.length,
   }
