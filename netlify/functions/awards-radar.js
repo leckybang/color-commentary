@@ -123,6 +123,10 @@ const MAX_ITEMS = 40
 // cache means a correction to this shelf takes a day to reach anyone who
 // already loaded it.
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
+// Browsers must not hold this: a browser copy outlives a deploy, which is how
+// an updated slate kept showing the old three titles. Netlify's edge may keep
+// it for an hour (s-maxage); a new deploy clears the edge.
+const CACHE_HEADER = 'public, max-age=0, s-maxage=3600'
 let cache = { at: 0, items: null }
 
 /**
@@ -209,7 +213,7 @@ export async function handler(event) {
   if (cache.items && Date.now() - cache.at < CACHE_TTL_MS) {
     return {
       statusCode: 200,
-      headers: { ...corsHeaders(origin), 'Cache-Control': 'public, max-age=3600' },
+      headers: { ...corsHeaders(origin), 'Cache-Control': CACHE_HEADER },
       body: JSON.stringify({ items: cache.items, cached: true }),
     }
   }
@@ -227,7 +231,7 @@ export async function handler(event) {
   const curated = freshCurated()
   const respond = (items, extra = {}) => ({
     statusCode: 200,
-    headers: { ...corsHeaders(origin), 'Cache-Control': 'public, max-age=3600' },
+    headers: { ...corsHeaders(origin), 'Cache-Control': CACHE_HEADER },
     body: JSON.stringify({ items, ...extra }),
   })
 
