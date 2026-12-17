@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Music, Film, Tv, BookOpen, Radar, Star, CalendarPlus, Plus, ArrowRight, SlidersHorizontal, Trophy, Library, MessageCircle, Users, X, Send, Flame, Check, Play } from 'lucide-react'
+import { Music, Film, Tv, BookOpen, Radar, Star, CalendarPlus, Plus, ArrowRight, Trophy, Library, MessageCircle, Users, X, Send, Flame, Check, Play } from 'lucide-react'
 import { useCatalog } from '../hooks/useCatalog'
 import { useTasteProfile } from '../hooks/useTasteProfile'
 import { useScratchpad } from '../hooks/useScratchpad'
@@ -11,6 +11,8 @@ import { formatDate } from '../utils/dateUtils'
 import CoverArt from '../components/common/CoverArt'
 import MediaPickerInput from '../components/common/MediaPickerInput'
 import InsightsHero from '../components/InsightsHero'
+import YearInReview from '../components/YearInReview'
+import VibeCheck from '../components/VibeCheck'
 import QuickAdd from '../components/QuickAdd'
 import CatalogSeeds from '../components/CatalogSeeds'
 import ItemLightbox from '../components/ItemLightbox'
@@ -43,7 +45,7 @@ export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { items, getStats, addItem, updateItem, deleteItem } = useCatalog()
-  const { profile, isProfileEmpty } = useTasteProfile()
+  const { profile } = useTasteProfile()
   const { radar, loading: radarLoading, isDemo: radarIsDemo } = useWeeklyRadar()
   const { notes, addNote, deleteNote } = useScratchpad()
   const friendsFeed = useFriendsFeed(6)
@@ -102,10 +104,6 @@ export default function Dashboard() {
     take('Accolade', radar.accolades, 1)
     return picks
   }, [radar])
-
-  // Only nudge profile-building when it's empty. (Radar link removed — Radar
-  // shows up further down anyway.)
-  const showBuildProfile = isProfileEmpty()
 
   const handleAddNote = () => {
     if (!noteText.trim()) return
@@ -172,9 +170,9 @@ export default function Dashboard() {
   ) : (
     <div className="text-center py-8">
       <Radar size={24} className="mx-auto text-text-muted/30 mb-2" />
-      <p className="text-text-muted text-sm mb-3">Set up your taste profile for recommendations</p>
-      <Link to="/me?tab=taste" className="inline-flex items-center gap-1 text-sm text-accent-primary hover:underline">
-        Build profile <ArrowRight size={14} />
+      <p className="text-text-muted text-sm mb-3">Couldn't load this week's picks.</p>
+      <Link to="/radar" className="inline-flex items-center gap-1 text-sm text-accent-primary hover:underline">
+        Open the Radar <ArrowRight size={14} />
       </Link>
     </div>
   )}
@@ -203,6 +201,17 @@ export default function Dashboard() {
 
       {/* ─── Insights — front and center + shareable ─── */}
       <InsightsHero items={items} stats={{ total: stats.total, addedThisWeek, avgRating: stats.avgRating }} />
+
+      {/* ─── This year: counts, top three, tap-through top ten ─── */}
+      {items.length > 0 && <YearInReview items={items} onOpenItem={(it) => setLightboxItemId(it.id)} />}
+
+      {/* ─── Not your vibe: drops, stalls, regrets ─── */}
+      <VibeCheck
+        items={items}
+        onOpenItem={(it) => setLightboxItemId(it.id)}
+        onFinish={handleFinish}
+        onUpdate={updateItem}
+      />
 
       {/* ─── Quick Add ─── */}
       <div className="mb-6">
@@ -240,19 +249,7 @@ export default function Dashboard() {
       {/* ─── Catalog seeds — activation for (nearly) empty catalogs ─── */}
       {items.length < 3 && <CatalogSeeds profile={profile} addItem={addItem} />}
 
-      {/* Build-profile nudge (only when empty) */}
-      {showBuildProfile && (
-        <div className="mb-8">
-          <Link
-            to="/me?tab=taste"
-            className="inline-flex items-center gap-2 text-sm text-accent-primary hover:underline"
-          >
-            <SlidersHorizontal size={14} />
-            Build Your Taste Profile
-          </Link>
-        </div>
-      )}
-      {!showBuildProfile && <div className="mb-2" />}
+      <div className="mb-2" />
 
       {/* Weekly Radar first on mobile — it lives in the right column on desktop */}
       <div className="lg:hidden mb-6">{radarCard}</div>
@@ -489,6 +486,8 @@ export default function Dashboard() {
       {/* Your own items — the same lightbox the Log uses. Edit is the one
           thing that still needs the Log, so it deep-links there. */}
       <ItemLightbox
+        allItems={items}
+        onOpenItem={(it) => setLightboxItemId(it.id)}
         item={lightboxItem}
         isOpen={!!lightboxItem}
         onClose={() => setLightboxItemId(null)}

@@ -161,11 +161,6 @@ export default function InsightsHero({ items, stats = {} }) {
                   Mostly {insights.topGenre}
                 </span>
               )}
-              {insights.finishedThisYear > 0 && (
-                <span className="text-xs px-3 py-1 rounded-full font-bold text-text-primary border-[1.5px] border-text-primary bg-bg-secondary">
-                  {insights.finishedThisYear} this year
-                </span>
-              )}
               {(stats.addedThisWeek ?? 0) > 0 && (
                 <span className="text-xs px-3 py-1 rounded-full font-bold text-text-primary border-[1.5px] border-text-primary bg-bg-secondary">
                   {stats.addedThisWeek} added this week

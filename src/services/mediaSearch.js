@@ -60,7 +60,7 @@ export async function searchMedia(query, preferredTypes, opts = {}) {
     ? preferredTypes
     : ['music', 'movie', 'tv', 'book']
 
-  const key = cacheKey(query, types)
+  const key = cacheKey(query, [...types])
   const cached = getCached(key)
   if (cached) return cached
 
@@ -69,7 +69,7 @@ export async function searchMedia(query, preferredTypes, opts = {}) {
   const wantsMusic = types.includes('music')
 
   const promises = []
-  if (wantsVideo) promises.push(searchTMDB(query, opts))
+  if (wantsVideo) promises.push(searchTMDB(query, { ...opts, types }))
   if (wantsBook) promises.push(searchGoogleBooks(query, opts))
   if (wantsMusic) promises.push(searchSpotify(query, opts))
 
@@ -79,7 +79,8 @@ export async function searchMedia(query, preferredTypes, opts = {}) {
   // Filter to types actually requested (TMDB returns both movie + tv; we might only want one)
   results = results.filter(r => types.includes(r.type))
 
-  // Sort by relevance, then cap
+  // Sort by relevance, then cap. Array.sort is stable, so ties keep each
+  // provider's own ordering (TMDB already floats exact, recent titles up).
   results.sort((a, b) => relevance(b, query) - relevance(a, query))
   const capped = results.slice(0, 12)
 

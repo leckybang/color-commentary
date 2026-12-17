@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Library, Radar, LogOut, User, Users, Plus } from 'lucide-react'
+import { LayoutDashboard, Library, Radar, LogOut, User, Users, Plus, ListOrdered } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { usePublicProfile } from '../../hooks/usePublicProfile'
 import { useNewFollowers } from '../../hooks/useNewFollowers'
@@ -10,6 +10,9 @@ const NAV_ITEMS = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/radar', icon: Radar, label: 'Radar' },
   { to: '/catalog', icon: Library, label: 'Log' },
+  // Desktop sidebar only. The phone bar stays at five slots; on phones Lists
+  // is reached from the Log page header.
+  { to: '/lists', icon: ListOrdered, label: 'Lists', desktopOnly: true },
   { to: '/friends', icon: Users, label: 'Friends' },
   { to: '/me', icon: User, label: 'Profile' },
 ]
@@ -142,7 +145,7 @@ export default function Sidebar() {
         className="md:hidden fixed bottom-3 left-3 right-3 z-40 rounded-full px-4 py-1.5 flex items-center justify-around shadow-2xl"
         style={{ backgroundColor: 'var(--color-nav-bg)', color: 'var(--color-nav-text)' }}
       >
-        {NAV_ITEMS.slice(0, 2).map((nav) => renderMobileLink(nav))}
+        {NAV_ITEMS.filter((n) => !n.desktopOnly).slice(0, 2).map((nav) => renderMobileLink(nav))}
         <NavLink
           to="/catalog?add=1"
           aria-label="Add to catalog"
@@ -155,7 +158,7 @@ export default function Sidebar() {
         >
           <Plus size={22} strokeWidth={2.5} />
         </NavLink>
-        {NAV_ITEMS.slice(2).map((nav) => renderMobileLink(nav))}
+        {NAV_ITEMS.filter((n) => !n.desktopOnly).slice(2).map((nav) => renderMobileLink(nav))}
       </nav>
     </>
   )

@@ -9,15 +9,17 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { X, Edit2, Loader2, Music, Film, Tv, BookOpen, Award, Trash2, EyeOff } from 'lucide-react'
+import { X, Edit2, Loader2, Music, Film, Tv, BookOpen, Award, Trash2, EyeOff, Plus, ListPlus } from 'lucide-react'
 import CoverArt from './common/CoverArt'
 import ExternalLinks from './common/ExternalLinks'
 import StarRating from './common/StarRating'
 import VibeTagPicker from './common/VibeTags'
 import SuggestionLightbox from './SuggestionLightbox'
+import { useLists, listItemKey } from '../hooks/useLists'
 import { getMediaColor } from '../utils/filterUtils'
 import { splitAccolades } from '../utils/mediaText'
 import { formatRating } from '../utils/ratingUtils'
+import { seasonLabel, latestLoggedSeason } from '../utils/seasons'
 
 const DETAIL_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
@@ -86,7 +88,7 @@ function SuggestionCard({ suggestion, onOpen }) {
   )
 }
 
-export default function ItemLightbox({ item, isOpen, onClose, onEdit, onUpdate, onFinish, onDelete, addItem }) {
+export default function ItemLightbox({ item, isOpen, onClose, onEdit, onUpdate, onFinish, onDelete, addItem, allItems = [], onOpenItem }) {
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState(null)
@@ -101,6 +103,7 @@ export default function ItemLightbox({ item, isOpen, onClose, onEdit, onUpdate, 
   }
   const overlayRef = useRef(null)
   const fetchRef = useRef(0)
+  const { lists, addToList } = useLists()
 
   const loadDetail = useCallback(() => {
     if (!item?.id) return
@@ -252,6 +255,11 @@ export default function ItemLightbox({ item, isOpen, onClose, onEdit, onUpdate, 
                     >
                       {TYPE_LABELS[item.type] || item.type}
                     </span>
+                    {seasonLabel(item) && (
+                      <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-bg-tertiary text-text-primary">
+                        {seasonLabel(item)}
+                      </span>
+                    )}
                     {item.genre && (
                       <span className="text-xs text-text-muted">{item.genre}</span>
                     )}
@@ -296,6 +304,54 @@ export default function ItemLightbox({ item, isOpen, onClose, onEdit, onUpdate, 
                 })}
               </div>
 
+              {/* Seasons: each one is its own log entry, so finishing S1 and
+                  starting S2 doesn't overwrite anything. */}
+              {item.type === 'tv' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-xs font-bold uppercase tracking-wide text-text-muted" htmlFor="lightbox-season">Season</label>
+                  <select
+                    id="lightbox-season"
+                    value={item.season || ''}
+                    onChange={(e) => onUpdate?.(item.id, { season: e.target.value ? Number(e.target.value) : null })}
+                    className="bg-bg-tertiary border border-border rounded-lg px-2 py-1 text-xs text-text-primary focus:outline-none focus:border-accent-primary cursor-pointer"
+                  >
+                    <option value="">Whole show</option>
+                    {Array.from({ length: Math.max(15, item.season || 0) }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>Season {n}</option>
+                    ))}
+                  </select>
+                  {addItem && (() => {
+                    const nextSeason = Math.max(Number(item.season) || 1, latestLoggedSeason(allItems, item)) + 1
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Logging a later season implies the earlier one
+                          // was a single season, so label it if it wasn't.
+                          if (!item.season) onUpdate?.(item.id, { season: 1 })
+                          const created = addItem({
+                            title: item.title,
+                            creator: item.creator || '',
+                            type: 'tv',
+                            genre: item.genre || '',
+                            coverUrl: item.coverUrl || '',
+                            year: item.year || '',
+                            hidden: !!item.hidden,
+                            season: nextSeason,
+                            status: 'watching',
+                          })
+                          if (created && onOpenItem) onOpenItem(created)
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-accent-primary bg-accent-primary/10 hover:bg-accent-primary/20 transition-colors"
+                      >
+                        <Plus size={12} />
+                        Start season {nextSeason}
+                      </button>
+                    )
+                  })()}
+                </div>
+              )}
+
               {/* Rate + tag right here. Opening Edit just to move a star was
                   the long way round. */}
               <div className="bg-bg-tertiary/60 rounded-xl p-3.5 space-y-3">
@@ -324,6 +380,29 @@ export default function ItemLightbox({ item, isOpen, onClose, onEdit, onUpdate, 
               )}
 
               <ExternalLinks type={item.type} title={item.title} creator={item.creator || ''} />
+
+              {lists.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <ListPlus size={14} className="text-text-muted" />
+                  <span className="text-xs font-bold uppercase tracking-wide text-text-muted mr-1">Lists</span>
+                  {lists.map((l) => {
+                    const on = l.items.some((it) => listItemKey(it) === listItemKey(item))
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        disabled={on}
+                        onClick={() => addToList(l.id, item)}
+                        className={`text-xs px-2.5 py-1 rounded-full border-[1.5px] transition-colors ${
+                          on ? 'border-text-primary font-bold text-text-primary bg-bg-tertiary' : 'border-transparent font-semibold text-text-secondary bg-bg-tertiary/60 hover:bg-bg-hover'
+                        }`}
+                      >
+                        {on ? '✓ ' : '+ '}{l.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Divider */}

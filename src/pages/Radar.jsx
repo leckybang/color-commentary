@@ -84,7 +84,7 @@ const BUCKETS = [
     label: 'Recent Accolades',
     icon: Trophy,
     color: 'var(--color-accent-primary)',
-    blurb: 'Nominated or decorated. Film and literary prizes, via Wikidata.',
+    blurb: 'Fresh winners and shortlists from the Oscars, Emmys, Grammys, Booker, and more.',
   },
 ]
 
@@ -358,7 +358,7 @@ export default function Radar() {
       {/* What this means — small footer */}
       {radar && (
         <div className="text-[11px] text-text-muted/80 italic text-center pt-2">
-          Sources: NYT Best Sellers + reviews · TMDB critic scores and release calendar · Pitchfork Best New Music · Spotify · Wikidata awards.{' '}
+          Sources: NYT Best Sellers + reviews · TMDB critic scores and release calendar · Pitchfork Best New Music · Spotify · award ceremony results and Wikidata.{' '}
           <BadgeCheck size={10} className="inline -mt-0.5" /> Real picks, real sources.
         </div>
       )}

@@ -26,6 +26,8 @@ function fromDb(row) {
     vibeTags: sanitizeVibeTags(row.vibe_tags),
     releaseDate: row.release_date || '',
     releaseDateCheckedAt: row.release_date_checked_at || null,
+    season: row.season ?? null,
+    dateStarted: row.date_started || null,
   }
 }
 
@@ -33,7 +35,7 @@ function fromDb(row) {
  * Map app item shape → Supabase columns.
  */
 function toDb(item, userId) {
-  return {
+  const row = {
     id: item.id,
     user_id: userId,
     title: item.title,
@@ -52,6 +54,11 @@ function toDb(item, userId) {
     release_date: item.releaseDate || null,
     release_date_checked_at: item.releaseDateCheckedAt || null,
   }
+  // Season and start date are only sent when set, so items without them keep
+  // syncing even against a database that hasn't gained those columns yet.
+  if (item.season) row.season = Number(item.season)
+  if (item.dateStarted) row.date_started = item.dateStarted
+  return row
 }
 
 const DEMO_STORAGE_KEY = 'cc_catalog_demo-user'
@@ -188,6 +195,10 @@ export function useCatalog() {
   }
 
   const addItem = (item) => {
+    // "In progress since" powers the stalled-picks callout. Stamped only on a
+    // real transition (never during load), and older items fall back to their
+    // date added when read.
+    const startStamp = item.status === 'watching' && !item.dateStarted ? { dateStarted: new Date().toISOString() } : {}
     const newItem = applyRatingRule({
       id: canSync ? crypto.randomUUID() : `item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       dateAdded: new Date().toISOString(),
@@ -199,6 +210,7 @@ export function useCatalog() {
       year: '',
       vibeTags: [],
       ...item,
+      ...startStamp,
     })
     saveLocal([newItem, ...itemsRef.current])
 
@@ -215,7 +227,14 @@ export function useCatalog() {
   }
 
   const updateItem = (id, updates) => {
-    const next = itemsRef.current.map((item) => (item.id === id ? applyRatingRule({ ...item, ...updates }) : item))
+    const next = itemsRef.current.map((item) => {
+      if (item.id !== id) return item
+      const merged = { ...item, ...updates }
+      if (updates.status === 'watching' && item.status !== 'watching' && !updates.dateStarted) {
+        merged.dateStarted = new Date().toISOString()
+      }
+      return applyRatingRule(merged)
+    })
     saveLocal(next)
 
     if (canSync && isRealUuid(id)) {

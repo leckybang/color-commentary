@@ -41,7 +41,82 @@ const AWARDS = {
   Q255032: { type: 'book', label: 'Hugo Award for Best Novel', short: 'Hugo nominee' },
 }
 
-const MAX_ITEMS = 12
+/**
+ * Hand-curated slate of the latest major ceremonies. Wikidata reliably covers
+ * only Best Picture and a few literary prizes, so on its own the shelf showed
+ * three stale nominees. Each entry here was checked against the ceremony's
+ * own announcement or major coverage at the time it was added.
+ *
+ * Refresh after each ceremony: replace that award's block, set `awardedAt` to
+ * the ceremony date, and drop anything older than ~12 months. Entries past
+ * CURATED_MAX_AGE_DAYS fall off automatically so a forgotten update degrades
+ * to a shorter shelf, never a stale one.
+ *
+ * Last updated December 2026.
+ */
+const CURATED = [
+  // Booker Prize, 9 Nov 2026
+  { title: 'The End of Everything', creator: 'M. John Harrison', type: 'book', award: 'Booker Prize 2026 winner', awardShort: 'Booker winner', awardedAt: '2026-11-09', winner: true },
+  { title: 'The Disappearers', creator: 'Marlon James', type: 'book', award: 'Booker Prize 2026 shortlist', awardShort: 'Booker shortlist', awardedAt: '2026-09-22' },
+  { title: 'John of John', creator: 'Douglas Stuart', type: 'book', award: 'Booker Prize 2026 shortlist', awardShort: 'Booker shortlist', awardedAt: '2026-09-22' },
+  { title: 'Black Bag', creator: 'Luke Kennard', type: 'book', award: 'Booker Prize 2026 shortlist', awardShort: 'Booker shortlist', awardedAt: '2026-09-22' },
+  { title: 'May We Feed the King', creator: 'Rebecca Perry', type: 'book', award: 'Booker Prize 2026 shortlist', awardShort: 'Booker shortlist', awardedAt: '2026-09-22' },
+  // National Book Awards, 18 Nov 2026
+  { title: 'Paradiso 17', creator: 'Hannah Lillith Assadi', type: 'book', award: 'National Book Award for Fiction 2026', awardShort: 'National Book Award winner', awardedAt: '2026-11-18', winner: true },
+  // Women's Prize, June 2026
+  { title: 'The Correspondent', creator: 'Virginia Evans', type: 'book', award: "Women's Prize for Fiction 2026", awardShort: "Women's Prize winner", awardedAt: '2026-06-11', winner: true },
+  // International Booker, 19 May 2026
+  { title: 'Taiwan Travelogue', creator: 'Yáng Shuāng-zǐ', type: 'book', award: 'International Booker Prize 2026', awardShort: 'International Booker', awardedAt: '2026-05-19', winner: true },
+  // Pulitzer, May 2026
+  { title: 'Angel Down', creator: 'Daniel Kraus', type: 'book', award: 'Pulitzer Prize for Fiction 2026', awardShort: 'Pulitzer winner', awardedAt: '2026-05-04', winner: true },
+
+  // Emmys, 14 Sep 2026
+  { title: 'The Pitt', creator: '', type: 'tv', award: 'Emmy, Outstanding Drama Series 2026', awardShort: 'Emmy winner', awardedAt: '2026-09-14', winner: true },
+  { title: "Widow's Bay", creator: '', type: 'tv', award: 'Emmy, Outstanding Comedy Series 2026', awardShort: 'Emmy winner', awardedAt: '2026-09-14', winner: true },
+  { title: 'DTF St. Louis', creator: '', type: 'tv', award: 'Emmy, Outstanding Limited Series 2026', awardShort: 'Emmy winner', awardedAt: '2026-09-14', winner: true },
+  { title: 'Pluribus', creator: '', type: 'tv', award: 'Emmy 2026, Lead Actress in a Drama (Rhea Seehorn)', awardShort: 'Emmy winner', awardedAt: '2026-09-14', winner: true },
+  { title: 'The Beast in Me', creator: '', type: 'tv', award: 'Emmy 2026, Lead Actor in a Limited Series (Matthew Rhys)', awardShort: 'Emmy winner', awardedAt: '2026-09-14', winner: true },
+  { title: 'Hacks', creator: '', type: 'tv', award: 'Emmy 2026, Lead Actress in a Comedy (Jean Smart)', awardShort: 'Emmy winner', awardedAt: '2026-09-14', winner: true },
+
+  // Oscars, 15 Mar 2026
+  { title: 'One Battle After Another', creator: 'Paul Thomas Anderson', type: 'movie', award: 'Academy Award, Best Picture 2026', awardShort: 'Best Picture winner', awardedAt: '2026-03-15', winner: true },
+  { title: 'Sinners', creator: 'Ryan Coogler', type: 'movie', award: 'Academy Award 2026, Best Actor (Michael B. Jordan)', awardShort: 'Oscar winner', awardedAt: '2026-03-15', winner: true },
+  { title: 'Hamnet', creator: 'Chloé Zhao', type: 'movie', award: 'Academy Award 2026, Best Picture nominee', awardShort: 'Best Picture nominee', awardedAt: '2026-03-15' },
+  { title: 'Sentimental Value', creator: 'Joachim Trier', type: 'movie', award: 'Academy Award 2026, Best Picture nominee', awardShort: 'Best Picture nominee', awardedAt: '2026-03-15' },
+  { title: 'Marty Supreme', creator: 'Josh Safdie', type: 'movie', award: 'Academy Award 2026, Best Picture nominee', awardShort: 'Best Picture nominee', awardedAt: '2026-03-15' },
+  { title: 'The Secret Agent', creator: 'Kleber Mendonça Filho', type: 'movie', award: 'Academy Award 2026, Best Picture nominee', awardShort: 'Best Picture nominee', awardedAt: '2026-03-15' },
+  { title: 'Train Dreams', creator: 'Clint Bentley', type: 'movie', award: 'Academy Award 2026, Best Picture nominee', awardShort: 'Best Picture nominee', awardedAt: '2026-03-15' },
+
+  // Grammys, 1 Feb 2026
+  { title: 'DeBÍ TiRAR MáS FOToS', creator: 'Bad Bunny', type: 'music', award: 'Grammy, Album of the Year 2026', awardShort: 'Album of the Year', awardedAt: '2026-02-01', winner: true },
+  { title: "Man's Best Friend", creator: 'Sabrina Carpenter', type: 'music', award: 'Grammy 2026, Album of the Year nominee', awardShort: 'Grammy nominee', awardedAt: '2026-02-01' },
+  { title: 'MAYHEM', creator: 'Lady Gaga', type: 'music', award: 'Grammy 2026, Album of the Year nominee', awardShort: 'Grammy nominee', awardedAt: '2026-02-01' },
+  { title: 'Let God Sort Em Out', creator: 'Clipse', type: 'music', award: 'Grammy 2026, Album of the Year nominee', awardShort: 'Grammy nominee', awardedAt: '2026-02-01' },
+  { title: 'MUTT', creator: 'Leon Thomas', type: 'music', award: 'Grammy 2026, Album of the Year nominee', awardShort: 'Grammy nominee', awardedAt: '2026-02-01' },
+]
+
+const CURATED_MAX_AGE_DAYS = 400
+
+function freshCurated(now = Date.now()) {
+  return CURATED.filter((c) => now - new Date(c.awardedAt).getTime() < CURATED_MAX_AGE_DAYS * 86400000)
+}
+
+/**
+ * Curated first (it carries winner/shortlist status Wikidata can't), then
+ * any Wikidata nominee the curated slate doesn't already cover. Winners lead,
+ * then newest ceremony first.
+ */
+function mergeAccolades(curated, wikidata) {
+  const key = (it) => `${it.type}:${String(it.title).trim().toLowerCase()}`
+  const seen = new Set(curated.map(key))
+  const extra = wikidata.filter((w) => !seen.has(key(w)))
+  return [...curated, ...extra].sort((a, b) => {
+    if (!!b.winner !== !!a.winner) return b.winner ? 1 : -1
+    return String(b.awardedAt || b.releaseDate || '').localeCompare(String(a.awardedAt || a.releaseDate || ''))
+  })
+}
+
+const MAX_ITEMS = 40
 // Award seasons move on the order of months, so the function holds its own
 // answer for a day. The HTTP header is deliberately shorter (an hour): the
 // in-memory cache already absorbs the SPARQL cost, and a day-long browser
@@ -149,40 +224,32 @@ export async function handler(event) {
   since.setMonth(since.getMonth() - 18)
   const sinceIso = `${since.toISOString().slice(0, 10)}T00:00:00Z`
 
+  const curated = freshCurated()
+  const respond = (items, extra = {}) => ({
+    statusCode: 200,
+    headers: { ...corsHeaders(origin), 'Cache-Control': 'public, max-age=3600' },
+    body: JSON.stringify({ items, ...extra }),
+  })
+
+  let wikidata = []
   try {
     const res = await fetch(`${SPARQL_URL}?query=${encodeURIComponent(buildQuery(sinceIso))}`, {
       headers: { Accept: 'application/sparql-results+json', 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(8000),
     })
-    if (!res.ok) {
+    if (res.ok) {
+      const data = await res.json()
+      wikidata = collapse(data.results?.bindings || [])
+    } else {
       console.warn('Wikidata SPARQL failed', res.status)
-      return {
-        statusCode: 200,
-        headers: corsHeaders(origin),
-        body: JSON.stringify({ items: [], error: `wikidata ${res.status}` }),
-      }
-    }
-
-    const data = await res.json()
-    const items = collapse(data.results?.bindings || [])
-      // Most recently published first — the freshest contenders lead.
-      .sort((a, b) => String(b.releaseDate).localeCompare(String(a.releaseDate)))
-      .slice(0, MAX_ITEMS)
-
-    // Never cache an empty answer: a throttled query shouldn't blank the
-    // shelf for a whole day.
-    if (items.length > 0) cache = { at: Date.now(), items }
-
-    return {
-      statusCode: 200,
-      headers: { ...corsHeaders(origin), 'Cache-Control': 'public, max-age=3600' },
-      body: JSON.stringify({ items }),
     }
   } catch (err) {
-    console.error('awards-radar failed', err)
-    return {
-      statusCode: 200,
-      headers: corsHeaders(origin),
-      body: JSON.stringify({ items: [], error: 'fetch failed' }),
-    }
+    console.warn('awards-radar Wikidata fetch failed', err.message)
   }
+
+  const items = mergeAccolades(curated, wikidata).slice(0, MAX_ITEMS)
+  // Only cache once Wikidata answered: a throttled query shouldn't pin the
+  // curated-only list for a whole day.
+  if (wikidata.length > 0) cache = { at: Date.now(), items }
+  return respond(items)
 }
