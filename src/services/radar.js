@@ -37,8 +37,8 @@ function weekKey() {
 }
 
 function cacheKey(uid) {
-  // v4: rotation + Coming Soon / Accolades buckets. Older caches have neither.
-  return `cc_radar_v4_${uid}_${weekKey()}`
+  // v5: curated accolades. v4 caches hold the old Wikidata-only shelf.
+  return `cc_radar_v5_${uid}_${weekKey()}`
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -297,7 +297,9 @@ async function enrichCoverArt(items, { signal } = {}) {
  */
 async function fetchAccolades({ signal } = {}) {
   try {
-    const res = await fetch('/.netlify/functions/awards-radar', { signal })
+    // The version param skips any copy a browser cached under the old
+    // hour-long header; bump it when the response shape or slate changes.
+    const res = await fetch('/.netlify/functions/awards-radar?v=2', { signal })
     if (!res.ok) return []
     const ct = res.headers.get('content-type') || ''
     if (!ct.includes('application/json')) return []
