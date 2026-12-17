@@ -19,7 +19,13 @@ import { usePublicProfile } from '../hooks/usePublicProfile'
 import { computeInsights, insightsHeadline } from '../utils/insights'
 import { buildInsightCard, shareCardBlob, canShareFile, downloadBlob } from '../utils/shareCard'
 
-export default function InsightsHero({ items, stats = {} }) {
+const STATUS_LABELS = { want: 'Want to Try', watching: 'In Progress', finished: 'Finished', dropped: 'Dropped' }
+
+const CHIP_CLASS = 'text-xs px-3 py-1 rounded-full font-bold text-text-primary border-[1.5px] border-text-primary transition-transform hover:-translate-y-0.5 active:scale-95'
+
+export default function InsightsHero({ items, stats = {}, onOpenItem }) {
+  // Which chip's detail popup is open: 'raves' | 'week' | 'genre' | null.
+  const [chipView, setChipView] = useState(null)
   const insights = useMemo(() => computeInsights(items), [items])
   const { username } = usePublicProfile()
   const [building, setBuilding] = useState(false)
@@ -85,6 +91,24 @@ export default function InsightsHero({ items, stats = {} }) {
   }
 
   const headline = insightsHeadline(insights)
+  const periodName = insights.usingMonth ? insights.monthLabel : 'all time'
+  const chipDetail = (() => {
+    if (chipView === 'raves') {
+      return { title: `Your raves, ${periodName}`, note: 'Finished and rated 4.5 stars or higher.', list: insights.fiveStars }
+    }
+    if (chipView === 'genre') {
+      const g = (insights.topGenre || '').trim()
+      return { title: `Mostly ${g}`, note: `What you finished in ${g}, ${periodName}.`, list: insights.scope.filter((i) => (i.genre || '').trim() === g) }
+    }
+    if (chipView === 'week') {
+      const weekAgo = Date.now() - 7 * 86400000
+      const list = items
+        .filter((i) => new Date(i.dateAdded || 0).getTime() >= weekAgo)
+        .sort((a, b) => new Date(b.dateAdded || 0) - new Date(a.dateAdded || 0))
+      return { title: 'Added this week', note: 'Everything you logged in the last 7 days, newest first.', list }
+    }
+    return null
+  })()
   const shareSupported = card ? canShareFile(card.blob, card.filename) : false
 
   return (
@@ -151,20 +175,20 @@ export default function InsightsHero({ items, stats = {} }) {
             {/* Quick fact chips */}
             <div className="flex flex-wrap gap-2 mt-4">
               {insights.fiveStarCount > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full font-bold text-text-primary border-[1.5px] border-text-primary" style={{ backgroundColor: '#ffd76e' }}>
+                <button type="button" onClick={() => setChipView('raves')} className={`inline-flex items-center gap-1 ${CHIP_CLASS}`} style={{ backgroundColor: '#ffd76e' }}>
                   <Star size={11} fill="currentColor" />
                   {insights.fiveStarCount} {insights.fiveStarCount === 1 ? 'rave' : 'raves'}
-                </span>
+                </button>
               )}
               {insights.topGenre && (
-                <span className="text-xs px-3 py-1 rounded-full font-bold text-text-primary border-[1.5px] border-text-primary bg-bg-secondary">
+                <button type="button" onClick={() => setChipView('genre')} className={`${CHIP_CLASS} bg-bg-secondary`}>
                   Mostly {insights.topGenre}
-                </span>
+                </button>
               )}
               {(stats.addedThisWeek ?? 0) > 0 && (
-                <span className="text-xs px-3 py-1 rounded-full font-bold text-text-primary border-[1.5px] border-text-primary bg-bg-secondary">
+                <button type="button" onClick={() => setChipView('week')} className={`${CHIP_CLASS} bg-bg-secondary`}>
                   {stats.addedThisWeek} added this week
-                </span>
+                </button>
               )}
             </div>
           </div>
@@ -200,6 +224,47 @@ export default function InsightsHero({ items, stats = {} }) {
           </div>
         )}
       </div>
+
+      {/* Chip details: what's behind each number. */}
+      <Modal
+        isOpen={!!chipView}
+        onClose={() => setChipView(null)}
+        title={chipDetail?.title || ''}
+        maxWidth="480px"
+      >
+        {chipDetail && (
+          <>
+            <p className="text-xs text-text-muted mb-3">{chipDetail.note}</p>
+            <ul className="space-y-1.5">
+              {chipDetail.list.map((it) => (
+                <li key={it.id}>
+                  <button
+                    onClick={() => {
+                      setChipView(null)
+                      onOpenItem?.(it)
+                    }}
+                    className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-bg-hover transition-colors text-left"
+                  >
+                    <CoverArt title={it.title} type={it.type} creator={it.creator} coverUrl={it.coverUrl} size="sm" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-text-primary truncate">{it.title}</p>
+                      <p className="text-xs truncate" style={{ color: getMediaColor(it.type) }}>
+                        {[it.creator, STATUS_LABELS[it.status]].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                    {it.rating > 0 && (
+                      <span className="flex items-center gap-1 shrink-0">
+                        <StarRating rating={it.rating} readonly size={11} />
+                        <span className="text-xs font-semibold text-amber-500">{formatRating(it.rating)}</span>
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Modal>
 
       {/* Preview-before-share: see the photo, download it, then send it. */}
       <Modal isOpen={!!card} onClose={closePreview} title="Your share card" maxWidth="440px">

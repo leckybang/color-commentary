@@ -537,6 +537,107 @@ export async function buildItemCard(item, { username = '' } = {}) {
   return { blob, filename: `color-commentary-${slug}.png` }
 }
 
+/**
+ * Top-ten card: a grid of covers with rank badges, titles, and stars.
+ * Works for any ranked list (all media or one type), 1 to 10 items.
+ * Up to four items sit in one row; more split into two balanced rows, with
+ * an odd last row centered.
+ */
+function buildTopTenSvg(list, coverMap, { heading, subheading, username, fontDataUrl }) {
+  const n = list.length
+  const gap = 28
+  const gridW = 900
+  // Balanced rows: 6 → 3+3, 7 → 4+3, 10 → 5+5. Fewer columns means bigger
+  // covers, so a short list still fills the card.
+  const rows = n <= 4 ? 1 : 2
+  const cols = rows === 1 ? n : Math.ceil(n / 2)
+  const coverW = Math.min(rows === 1 ? 260 : 230, Math.floor((gridW - (cols - 1) * gap) / cols))
+  const coverH = Math.round(coverW * 1.5)
+  const titleSize = Math.max(19, Math.min(28, Math.round(coverW / 8.5)))
+  const captionH = titleSize * 2 + 52
+  const rowH = coverH + captionH
+  // Center the grid in the space between the heading and the footer pill.
+  const areaTop = 330
+  const areaBottom = 1220
+  const gridTop = Math.max(areaTop, Math.round(areaTop + (areaBottom - areaTop - rows * rowH) / 2))
+  const titleChars = Math.max(10, Math.floor(coverW / (titleSize * 0.52)))
+
+  let usernamePill = ''
+  if (username) {
+    const label = `@${username}`
+    const pillW = Math.min(430, 34 + label.length * 15.5)
+    const pillX = 990 - pillW
+    usernamePill = `
+      <rect x="${pillX}" y="84" width="${pillW}" height="52" rx="26" fill="${PINK}"/>
+      <text x="${pillX + pillW / 2}" y="118" text-anchor="middle" font-family="${DISPLAY_FONT}" font-size="26" font-weight="700" fill="#ffffff">${escapeXml(label)}</text>`
+  }
+
+  const tiles = list.map((it, i) => {
+    const row = Math.floor(i / cols)
+    const inRow = row === 0 ? Math.min(cols, n) : n - cols
+    const col = i % cols
+    const rowW = inRow * coverW + (inRow - 1) * gap
+    const x = (W - rowW) / 2 + col * (coverW + gap)
+    const y = gridTop + row * rowH
+    const badgeR = Math.round(Math.max(22, Math.min(32, coverW / 7)))
+    const stars = it.rating > 0 ? starString(it.rating) : ''
+    const title = truncate(it.title + (it.type === 'tv' && it.season ? ` S${it.season}` : ''), titleChars)
+    return `
+      ${coverSvg({ dataUrl: coverMap.get(it.id), type: it.type, x, y, w: coverW, h: coverH, clipId: `top-cov-${i}` })}
+      <circle cx="${x + 6}" cy="${y + 6}" r="${badgeR}" fill="${INK}"/>
+      <text x="${x + 6}" y="${y + 6 + badgeR * 0.36}" text-anchor="middle" font-family="${DISPLAY_FONT}" font-size="${Math.round(badgeR * 1.05)}" font-weight="800" fill="${PORCELAIN}">${i + 1}</text>
+      <text x="${x + coverW / 2}" y="${y + coverH + titleSize + 14}" text-anchor="middle" font-family="${DISPLAY_FONT}" font-size="${titleSize}" font-weight="800" fill="${INK}">${escapeXml(title)}</text>
+      ${stars ? `<text x="${x + coverW / 2}" y="${y + coverH + titleSize * 2 + 26}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${titleSize - 2}" fill="${PINK}" letter-spacing="1">${stars}</text>` : ''}`
+  }).join('')
+
+  const fontFace = fontDataUrl
+    ? `<style>@font-face{font-family:'Bricolage Grotesque';src:url(${fontDataUrl}) format('woff2');font-weight:200 800;font-style:normal;}</style>`
+    : ''
+
+  const footer = (() => {
+    const label = username ? `follow @${username} · ${SITE_URL}` : SITE_URL
+    const pillW = Math.min(940, 56 + label.length * 12.6)
+    const pillX = (W - pillW) / 2
+    return `
+      <rect x="${pillX}" y="1244" width="${pillW}" height="54" rx="27" fill="${INK}"/>
+      <text x="${W / 2}" y="1279" text-anchor="middle" font-family="${DISPLAY_FONT}" font-size="23" font-weight="700" fill="${PORCELAIN}">${escapeXml(label)}</text>`
+  })()
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    ${fontFace}
+    <rect width="${W}" height="${H}" fill="${PORCELAIN}"/>
+    <rect x="24" y="24" width="${W - 48}" height="${H - 48}" rx="34" fill="none" stroke="${INK}" stroke-width="3"/>
+
+    ${logoSvg(90, 76, 66)}
+    <text x="176" y="106" font-family="${DISPLAY_FONT}" font-size="36" font-weight="800" fill="${INK}" letter-spacing="-1">color</text>
+    <text x="176" y="142" font-family="${DISPLAY_FONT}" font-size="36" font-weight="800" fill="${INK}" letter-spacing="-1">commentary</text>
+    <rect x="176" y="150" width="212" height="6" rx="3" fill="${PINK}"/>
+    ${usernamePill}
+
+    <text x="${W / 2}" y="246" text-anchor="middle" font-family="${DISPLAY_FONT}" font-size="64" font-weight="800" fill="${INK}" letter-spacing="-2">${escapeXml(heading)}</text>
+    ${subheading ? `<text x="${W / 2}" y="292" text-anchor="middle" font-family="${DISPLAY_FONT}" font-size="28" font-weight="700" fill="${PINK}">${escapeXml(subheading)}</text>` : ''}
+
+    ${tiles}
+    ${footer}
+  </svg>`
+}
+
+/**
+ * Build a top-ten share card (1080x1350) from an already-ranked list.
+ * `heading` e.g. "My top 10 of 2026", `subheading` e.g. "Books".
+ */
+export async function buildTopTenCard(list, { heading, subheading = '', username = '', slug = 'top-ten' } = {}) {
+  const top = list.slice(0, 10)
+  const [covers, fontDataUrl] = await Promise.all([
+    Promise.all(top.map((it) => fetchAsDataUrl(it.coverUrl))),
+    getDisplayFontDataUrl(),
+  ])
+  const coverMap = new Map(top.map((it, i) => [it.id, covers[i]]))
+  const svg = buildTopTenSvg(top, coverMap, { heading, subheading, username, fontDataUrl })
+  const blob = await svgToPngBlob(svg)
+  return { blob, filename: `color-commentary-${slug}.png` }
+}
+
 export function canShareFile(blob, filename) {
   const file = new File([blob], filename, { type: 'image/png' })
   return !!(navigator.canShare && navigator.canShare({ files: [file] }))
@@ -546,11 +647,11 @@ export function canShareFile(blob, filename) {
  * Send a built card to the native share sheet.
  * @returns {Promise<'shared'|'cancelled'|'unsupported'>}
  */
-export async function shareCardBlob(blob, filename) {
+export async function shareCardBlob(blob, filename, title = 'My month in media') {
   const file = new File([blob], filename, { type: 'image/png' })
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'My month in media' })
+      await navigator.share({ files: [file], title })
       return 'shared'
     } catch (err) {
       if (err && err.name === 'AbortError') return 'cancelled'

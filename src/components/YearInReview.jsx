@@ -3,8 +3,8 @@
  * medium, your top three, and a tap-through to your ranked top ten.
  */
 
-import { useMemo, useState } from 'react'
-import { CalendarDays, Star, ArrowRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarDays, Star, ArrowRight, Share2, Download, Loader2, ArrowLeft } from 'lucide-react'
 import CoverArt from './common/CoverArt'
 import Modal from './common/Modal'
 import StarRating from './common/StarRating'
@@ -12,6 +12,8 @@ import { formatRating } from '../utils/ratingUtils'
 import { getMediaColor } from '../utils/filterUtils'
 import { seasonShort } from '../utils/seasons'
 import { computeYear, countNoun, finishedAt } from '../utils/yearInReview'
+import { usePublicProfile } from '../hooks/usePublicProfile'
+import { buildTopTenCard, shareCardBlob, canShareFile, downloadBlob } from '../utils/shareCard'
 
 const TYPE_ORDER = [
   { type: 'tv', color: 'var(--color-accent-tv)' },
@@ -35,6 +37,49 @@ export default function YearInReview({ items, onOpenItem }) {
   const unrated = filterType ? year.unrated.filter((i) => i.type === filterType) : year.unrated
   const filterLabel = filterType ? countNoun(filterType, 2) : 'picks'
 
+  // Share image for whatever the popup is showing (all, or one medium).
+  const { username } = usePublicProfile()
+  const [building, setBuilding] = useState(false)
+  const [card, setCard] = useState(null) // { blob, filename, url }
+  const cardUrlRef = useRef(null)
+  useEffect(() => {
+    cardUrlRef.current = card?.url || null
+    return () => {
+      if (cardUrlRef.current) URL.revokeObjectURL(cardUrlRef.current)
+    }
+  }, [card])
+
+  const openView = (v) => {
+    setCard(null)
+    setView(v)
+  }
+
+  const handleBuildCard = async () => {
+    if (building || ranked.length === 0) return
+    setBuilding(true)
+    try {
+      const noun = filterType ? countNoun(filterType, 2) : ''
+      const heading = `My top ${ranked.length}${noun ? ` ${noun}` : ''} of ${year.year}`
+      const { blob, filename } = await buildTopTenCard(ranked, {
+        heading,
+        subheading: 'Ranked by my own ratings',
+        username,
+        slug: `top-${filterType || 'all'}-${year.year}`,
+      })
+      setCard({ blob, filename, url: URL.createObjectURL(blob) })
+    } catch (err) {
+      console.error('Top ten card failed', err)
+    } finally {
+      setBuilding(false)
+    }
+  }
+
+  const handleSendCard = async () => {
+    if (!card) return
+    const result = await shareCardBlob(card.blob, card.filename, `My top ${ranked.length} of ${year.year}`)
+    if (result === 'unsupported') downloadBlob(card.blob, card.filename)
+  }
+
   return (
     <div className="ink-card bg-bg-secondary rounded-2xl p-5 mb-6">
       <div className="flex items-center justify-between gap-3 mb-1">
@@ -44,7 +89,7 @@ export default function YearInReview({ items, onOpenItem }) {
         </div>
         {year.topTen.length > 0 && (
           <button
-            onClick={() => setView('all')}
+            onClick={() => openView('all')}
             className="text-sm text-accent-primary hover:underline flex items-center gap-1"
           >
             Your top {Math.min(10, year.topTen.length)} <ArrowRight size={14} />
@@ -65,7 +110,7 @@ export default function YearInReview({ items, onOpenItem }) {
             <button
               key={type}
               type="button"
-              onClick={() => setView(type)}
+              onClick={() => openView(type)}
               disabled={n === 0}
               title={n > 0 ? `See your ${year.year} ${countNoun(type, 2)}` : undefined}
               className="relative overflow-hidden rounded-xl p-2.5 border-[1.5px] border-text-primary text-left transition-transform enabled:hover:-translate-y-0.5 enabled:active:scale-95 disabled:cursor-default"
@@ -111,10 +156,36 @@ export default function YearInReview({ items, onOpenItem }) {
 
       <Modal
         isOpen={showTopTen}
-        onClose={() => setView(null)}
+        onClose={() => openView(null)}
         title={`Your ${year.year} ${filterType ? countNoun(filterType, 2) : 'top ten'}`}
         maxWidth="480px"
       >
+        {card ? (
+          <div>
+            <img src={card.url} alt="Preview of your top ten share image" className="w-full rounded-xl border border-border shadow-lg mb-4" />
+            <div className="flex gap-2">
+              <button
+                onClick={() => setCard(null)}
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-medium text-text-secondary hover:bg-bg-hover transition-colors"
+              >
+                <ArrowLeft size={15} /> Back
+              </button>
+              <button
+                onClick={() => downloadBlob(card.blob, card.filename)}
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-medium border border-border text-text-primary hover:bg-bg-hover transition-colors"
+              >
+                <Download size={15} /> Download
+              </button>
+              <button
+                onClick={handleSendCard}
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold bg-accent-primary text-white hover:bg-accent-hover transition-colors"
+              >
+                <Share2 size={15} /> {canShareFile(card.blob, card.filename) ? 'Share' : 'Save image'}
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Filter chips */}
         <div className="flex flex-wrap gap-1.5 mb-4">
           {[{ type: 'all', color: 'var(--color-accent-primary)' }, ...TYPE_ORDER].map(({ type, color }) => {
@@ -124,7 +195,7 @@ export default function YearInReview({ items, onOpenItem }) {
               <button
                 key={type}
                 type="button"
-                onClick={() => setView(type)}
+                onClick={() => openView(type)}
                 disabled={n === 0}
                 className={`px-3 py-1.5 rounded-full text-xs border-[1.5px] transition-all disabled:opacity-35 ${active ? 'font-bold' : 'font-semibold hover:opacity-90'}`}
                 style={{
@@ -197,6 +268,19 @@ export default function YearInReview({ items, onOpenItem }) {
               ))}
             </div>
           </div>
+        )}
+
+        {ranked.length > 0 && (
+          <button
+            onClick={handleBuildCard}
+            disabled={building}
+            className="w-full mt-5 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-bold transition-all active:scale-[0.99] disabled:opacity-60"
+            style={{ backgroundColor: 'var(--color-nav-bg)', color: 'var(--color-nav-text)', boxShadow: '3px 3px 0 var(--color-accent-primary)' }}
+          >
+            {building ? <><Loader2 size={14} className="animate-spin" /> Making your image…</> : <><Share2 size={14} /> Share as image</>}
+          </button>
+        )}
+        </>
         )}
       </Modal>
     </div>
