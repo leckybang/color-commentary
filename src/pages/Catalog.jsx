@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Plus, LayoutGrid, List, Music, Film, Tv, BookOpen, Trash2, Pin, PinOff, GripVertical, ArrowUp, ArrowDown, Search, SlidersHorizontal, Target, Library, Play, Check, X, Eye, EyeOff, ChevronDown, ChevronUp } from 'lucide-react'
+import { useSearchParams, Link } from 'react-router-dom'
+import { Plus, LayoutGrid, List, Music, Film, Tv, BookOpen, Trash2, Pin, PinOff, GripVertical, ArrowUp, ArrowDown, Search, SlidersHorizontal, Target, Library, Play, Check, X, Eye, EyeOff, ChevronDown, ChevronUp, ListOrdered } from 'lucide-react'
 import { useCatalog } from '../hooks/useCatalog'
 import { useNextUp } from '../hooks/useNextUp'
 import FilterBar from '../components/common/FilterBar'
@@ -16,8 +16,10 @@ import QuickAdd from '../components/QuickAdd'
 import VibeTagPicker, { VibeTagList } from '../components/common/VibeTags'
 import { filterCatalog, sortCatalog, MEDIA_TYPES, STATUS_OPTIONS, getMediaColor } from '../utils/filterUtils'
 import { formatRating } from '../utils/ratingUtils'
+import { seasonShort } from '../utils/seasons'
+import { fetchTMDBSeasonCount } from '../services/providers/tmdb'
 
-const EMPTY_ITEM = { title: '', creator: '', type: null, genre: '', status: 'want', rating: 0, review: '', coverUrl: '', year: '', hidden: false, vibeTags: [] }
+const EMPTY_ITEM = { title: '', creator: '', type: null, genre: '', status: 'want', rating: 0, review: '', coverUrl: '', year: '', hidden: false, vibeTags: [], season: null }
 
 const TYPE_TO_SEARCH_TYPES = {
   music: ['music'],
@@ -46,6 +48,9 @@ export default function Catalog() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [editItem, setEditItem] = useState(null)
   const [formData, setFormData] = useState(EMPTY_ITEM)
+  // Seasons the picked show has (from TMDB), for the season dropdown. Null
+  // means unknown, and the dropdown offers a generous default range instead.
+  const [seasonCount, setSeasonCount] = useState(null)
   const [lightboxItem, setLightboxItem] = useState(null)
   const [collapsedSections, setCollapsedSections] = useState(() => new Set())
 
@@ -136,6 +141,7 @@ export default function Catalog() {
     .filter((it) => it.status === 'want') // if status changed, drop from Next Up display
 
   const openAdd = () => {
+    setSeasonCount(null)
     setFormData(EMPTY_ITEM)
     setEditItem(null)
     setSaveAttempted(false)
@@ -285,6 +291,11 @@ export default function Catalog() {
       <div key={item.id} className="group cursor-pointer w-28 shrink-0" onClick={() => openLightbox(item)}>
         <div className="relative w-28 mx-auto">
           <CoverArt title={item.title} type={item.type} creator={item.creator} coverUrl={item.coverUrl} size="lg" />
+          {seasonShort(item) && (
+            <span className="absolute bottom-1.5 left-1.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-bg-primary/90 text-text-primary border border-text-primary">
+              {seasonShort(item)}
+            </span>
+          )}
           {item.status === 'want' && (
             <button
               type="button"
@@ -364,13 +375,21 @@ export default function Catalog() {
           <h1 className="text-2xl font-bold text-text-primary">Log</h1>
           <p className="text-text-secondary text-sm mt-1">{items.length} items in your library</p>
         </div>
-        <button
-          onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
-          className="p-2 bg-bg-secondary border border-border rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors shrink-0"
-          title={viewMode === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
-        >
-          {viewMode === 'grid' ? <List size={18} /> : <LayoutGrid size={18} />}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/lists"
+            className="flex items-center gap-1.5 px-3 py-2 bg-bg-secondary border border-border rounded-lg text-sm font-semibold text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
+          >
+            <ListOrdered size={16} /> Lists
+          </Link>
+          <button
+            onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
+            className="p-2 bg-bg-secondary border border-border rounded-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
+            title={viewMode === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
+          >
+            {viewMode === 'grid' ? <List size={18} /> : <LayoutGrid size={18} />}
+          </button>
+        </div>
       </div>
 
       {/* Primary action: Quick Add — straight to catalog */}
@@ -487,7 +506,10 @@ export default function Catalog() {
                     {item.type === 'book' && <BookOpen size={16} style={{ color }} />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-text-primary truncate">{item.title}</p>
+                    <p className="font-medium text-text-primary truncate">
+                      {item.title}
+                      {seasonShort(item) && <span className="ml-1.5 text-xs font-bold text-text-muted">{seasonShort(item)}</span>}
+                    </p>
                     <p className="text-sm text-text-muted truncate">{item.creator}</p>
                     <VibeTagList tags={item.vibeTags} size="xs" className="mt-1" />
                   </div>
@@ -530,6 +552,8 @@ export default function Catalog() {
       {/* Item detail + media-info lightbox. Feed it the live item so status
           changes made inside it reflect immediately. */}
       <ItemLightbox
+        allItems={items}
+        onOpenItem={(it) => setLightboxItem(it)}
         item={liveLightboxItem}
         isOpen={!!liveLightboxItem}
         onClose={() => setLightboxItem(null)}
@@ -623,6 +647,10 @@ export default function Catalog() {
                   if (result.kind === 'text') {
                     setFormData({ ...formData, title: result.title })
                   } else {
+                    setSeasonCount(null)
+                    if (result.type === 'tv' && result.provider === 'tmdb') {
+                      fetchTMDBSeasonCount(result.externalId).then((n) => setSeasonCount(n))
+                    }
                     setFormData({
                       ...formData,
                       title: result.title,
@@ -638,6 +666,25 @@ export default function Catalog() {
               />
             )}
           </div>
+
+          {formData.type === 'tv' && (
+            <div>
+              <label className="block text-sm font-medium text-text-secondary mb-1.5">
+                Season
+                <span className="ml-2 text-xs text-text-muted font-normal">Log each season on its own to rate and finish them separately.</span>
+              </label>
+              <select
+                value={formData.season || ''}
+                onChange={(e) => setFormData({ ...formData, season: e.target.value ? Number(e.target.value) : null })}
+                className="w-full bg-bg-tertiary border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent-primary cursor-pointer"
+              >
+                <option value="">Whole show</option>
+                {Array.from({ length: Math.max(seasonCount || 10, formData.season || 0) }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>Season {n}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-text-secondary mb-1.5">Creator</label>

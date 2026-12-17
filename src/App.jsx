@@ -6,6 +6,7 @@ import Login from './pages/Login'
 import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
 import Catalog from './pages/Catalog'
+import Lists from './pages/Lists'
 import Radar from './pages/Radar'
 import Moodboard from './pages/Moodboard'
 import MyProfile from './pages/MyProfile'
@@ -84,6 +85,8 @@ function AppRoutes() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/me" element={<MyProfile />} />
         <Route path="/catalog" element={<Catalog />} />
+        <Route path="/lists" element={<Lists />} />
+        <Route path="/lists/:listId" element={<Lists />} />
         <Route path="/radar" element={<Radar />} />
         <Route path="/friends" element={<Friends />} />
         <Route path="/people" element={<People />} />
@@ -91,7 +94,7 @@ function AppRoutes() {
         {/* Legacy redirects */}
         <Route path="/weekly" element={<Navigate to="/" replace />} />
         <Route path="/profile" element={<Navigate to="/me" replace />} />
-        <Route path="/calibrate" element={<Navigate to="/me?tab=taste" replace />} />
+        <Route path="/calibrate" element={<Navigate to="/me" replace />} />
         <Route path="/group-chat" element={<Navigate to="/people?tab=chat" replace />} />
       </Route>
       <Route path="/u/:username" element={<PublicProfileRoute />} />

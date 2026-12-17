@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Music, Film, Tv, BookOpen, Loader2, Search, X } from 'lucide-react'
+import { Music, Film, Tv, BookOpen, Loader2, Search, X, Plus } from 'lucide-react'
 import { useMediaSearch } from '../../hooks/useMediaSearch'
 import { getMediaColor } from '../../utils/filterUtils'
 
@@ -180,9 +180,22 @@ export default function MediaPickerInput({
           ) : (
             !loading && (
               <div className="p-3 text-xs text-text-muted text-center">
-                No matches. Press Enter to use "{value.trim()}" as-is.
+                No matches in our sources yet.
               </div>
             )
+          )}
+          {/* Brand-new or niche titles are often missing from TMDB, Google
+              Books, or Spotify for a while. Never leave someone unable to log
+              the thing they just watched. */}
+          {!loading && (
+            <button
+              type="button"
+              onClick={handleFreeText}
+              className="w-full flex items-center gap-2 px-3 py-2.5 text-left text-xs font-semibold text-accent-primary border-t border-border hover:bg-bg-hover transition-colors"
+            >
+              <Plus size={13} />
+              Can't find it? Add "{value.trim()}" as typed
+            </button>
           )}
         </div>
       )}

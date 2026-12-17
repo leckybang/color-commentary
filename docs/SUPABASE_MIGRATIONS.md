@@ -387,3 +387,29 @@ GRANT EXECUTE ON FUNCTION public.username_taken(text) TO authenticated;
 ## Hide from Profile (applied 2026-07-13 via MCP, migration `catalog_items_hidden_flag`)
 
 Already applied to prod. Adds `catalog_items.hidden boolean NOT NULL DEFAULT false` and enforces it server-side: the public-profile read policy, both item_reactions visibility policies, and the popular_items() aggregate all exclude hidden rows. Verified with a simulated JWT: another user reading a public catalog gets zero hidden items.
+
+## TV seasons, In Progress start date, user lists (migration `seasons_started_and_user_lists`)
+
+Adds `catalog_items.season` (each logged season is its own row) and `catalog_items.date_started` (stamped when an item moves to In Progress; powers the "stalled" callout on the dashboard). Creates `user_lists`, owner-only, holding title snapshots in a jsonb array so lists can include things not yet logged. The client only sends `season` / `date_started` when set and keeps lists in localStorage if the table is missing, so the app works on either side of this migration.
+
+```sql
+ALTER TABLE public.catalog_items
+  ADD COLUMN IF NOT EXISTS season smallint CHECK (season IS NULL OR (season >= 1 AND season <= 99)),
+  ADD COLUMN IF NOT EXISTS date_started timestamptz;
+
+CREATE TABLE IF NOT EXISTS public.user_lists (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 80),
+  description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 500),
+  items jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(items) = 'array'),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS user_lists_user_idx ON public.user_lists (user_id, created_at DESC);
+ALTER TABLE public.user_lists ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "user_lists_select_own" ON public.user_lists FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
+CREATE POLICY "user_lists_insert_own" ON public.user_lists FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = user_id);
+CREATE POLICY "user_lists_update_own" ON public.user_lists FOR UPDATE TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
+CREATE POLICY "user_lists_delete_own" ON public.user_lists FOR DELETE TO authenticated USING ((select auth.uid()) = user_id);
+```

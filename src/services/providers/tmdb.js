@@ -31,23 +31,68 @@ function normalizeTMDB(item) {
   }
 }
 
-export async function searchTMDB(query, { signal } = {}) {
+/**
+ * Search movies and/or TV. When only one of the two is wanted we hit the
+ * type-specific endpoint: /search/multi mixes in people and the other type,
+ * so a one-word title like "Sacrifice" used to spend most of its 20 slots on
+ * unrelated films and never reach the show you meant.
+ */
+export async function searchTMDB(query, { signal, types } = {}) {
   if (!TMDB_API_KEY) return []
   if (!query || query.trim().length < 2) return []
 
-  const url = `${BASE}/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&include_adult=false&language=en-US&page=1`
+  const wantsMovie = !types || types.includes('movie')
+  const wantsTV = !types || types.includes('tv')
+  const q = encodeURIComponent(query)
+  const common = `api_key=${TMDB_API_KEY}&query=${q}&include_adult=false&language=en-US&page=1`
+
+  const paths = wantsMovie && wantsTV
+    ? [['multi', null]]
+    : wantsTV
+      ? [['tv', 'tv']]
+      : [['movie', 'movie']]
 
   try {
-    const res = await fetch(url, { signal })
-    if (!res.ok) return []
-    const data = await res.json()
-    return (data.results || [])
-      .map(normalizeTMDB)
-      .filter(Boolean)
-      .slice(0, 8)
+    const batches = await Promise.all(paths.map(async ([endpoint, forcedType]) => {
+      const res = await fetch(`${BASE}/search/${endpoint}?${common}`, { signal })
+      if (!res.ok) return []
+      const data = await res.json()
+      return (data.results || []).map((r) => (forcedType ? { ...r, media_type: forcedType } : r))
+    }))
+    const needle = query.trim().toLowerCase()
+    return batches
+      .flat()
+      .map((r) => ({ raw: r, item: normalizeTMDB(r) }))
+      .filter((x) => x.item)
+      // Exact title matches first; within those, newest first so a fresh
+      // release beats a decade-old namesake. Everything else keeps TMDB's
+      // own relevance order.
+      .map((x, i) => ({ ...x, i, exact: x.item.title.trim().toLowerCase() === needle }))
+      .sort((a, b) => {
+        if (a.exact !== b.exact) return a.exact ? -1 : 1
+        if (a.exact && b.exact) return String(b.item.releaseDate || '').localeCompare(String(a.item.releaseDate || ''))
+        return a.i - b.i
+      })
+      .map((x) => x.item)
+      .slice(0, 10)
   } catch (err) {
     if (err.name !== 'AbortError') console.error('TMDB search failed', err)
     return []
+  }
+}
+
+/**
+ * How many seasons a show has, for the season picker. Null when unknown.
+ */
+export async function fetchTMDBSeasonCount(id, { signal } = {}) {
+  if (!TMDB_API_KEY || !id) return null
+  try {
+    const res = await fetch(`${BASE}/tv/${id}?api_key=${TMDB_API_KEY}&language=en-US`, { signal })
+    if (!res.ok) return null
+    const data = await res.json()
+    return typeof data.number_of_seasons === 'number' && data.number_of_seasons > 0 ? data.number_of_seasons : null
+  } catch {
+    return null
   }
 }
 

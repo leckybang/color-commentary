@@ -1,15 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { User, SlidersHorizontal, Settings, LogOut, Check, Globe, Save } from 'lucide-react'
+import { User, Settings, LogOut, Check, Globe, Save } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { usePublicProfile } from '../hooks/usePublicProfile'
 import EmojiPicker from '../components/common/EmojiPicker'
 import PublicProfile from './PublicProfile'
-import Profile from './Profile'
 
 const TABS = [
   { key: 'profile', label: 'Profile', icon: User, mobileLabel: 'Profile' },
-  { key: 'taste', label: 'Taste', icon: SlidersHorizontal, mobileLabel: 'Taste' },
   { key: 'settings', label: 'Settings', icon: Settings, mobileLabel: 'Settings' },
 ]
 
@@ -72,7 +70,6 @@ export default function MyProfile() {
 
       {/* Tab content */}
       {activeTab === 'profile' && <PublicProfile isSelf />}
-      {activeTab === 'taste' && <Profile hidePublicProfile hideHeader />}
       {activeTab === 'settings' && (
         <div className="space-y-6">
           {/* Account info */}

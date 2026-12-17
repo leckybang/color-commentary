@@ -470,8 +470,16 @@ async function buildRealRadar({ signal, uid = 'anonymous' } = {}) {
   ]
   darlings.forEach((it) => usedKeys.add(itemKey(it)))
 
-  // ── RECENT ACCOLADES ── already deduped and sorted server-side.
-  const accolades = tag(unused(accoladeItems).slice(0, 8), 'accolades', (a) => ({
+  // ── RECENT ACCOLADES ── sorted server-side (winners first, newest ceremony
+  // first). Round-robin across media so one big ceremony can't fill the
+  // whole shelf with books.
+  const accoladePool = unused(accoladeItems)
+  const byMedium = ['movie', 'tv', 'book', 'music'].map((t) => accoladePool.filter((a) => a.type === t))
+  const accoladePicks = []
+  for (let round = 0; accoladePicks.length < 12 && byMedium.some((q) => q.length > round); round++) {
+    for (const q of byMedium) if (q[round] && accoladePicks.length < 12) accoladePicks.push(q[round])
+  }
+  const accolades = tag(accoladePicks, 'accolades', (a) => ({
     source: a.award || 'Award nominee',
     blurb: '',
   }))

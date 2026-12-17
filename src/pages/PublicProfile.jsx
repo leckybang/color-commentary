@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Lock, Settings, Star, UserPlus, UserMinus, Check, Users, ArrowUpRight } from 'lucide-react'
+import { Lock, Star, UserPlus, UserMinus, Check, Users, ArrowUpRight } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { useTasteProfile } from '../hooks/useTasteProfile'
 import { usePublicProfile } from '../hooks/usePublicProfile'
 import { usePublicProfileByUsername } from '../hooks/usePublicProfileByUsername'
 import { useCatalog } from '../hooks/useCatalog'
 import { useUserCatalog } from '../hooks/useUserCatalog'
 import { useUserFollowing } from '../hooks/useUserFollowing'
 import { useFriends } from '../hooks/useFriends'
-import { determineArchetype } from '../utils/archetypes'
 import { getMediaColor } from '../utils/filterUtils'
 import CoverArt from '../components/common/CoverArt'
 import EmojiPicker from '../components/common/EmojiPicker'
@@ -42,7 +40,6 @@ function computeStats(items) {
 export default function PublicProfile({ isSelf }) {
   const { username } = useParams()
   const { user } = useAuth()
-  const { profile } = useTasteProfile()
   const myProfile = usePublicProfile()
   const { items: ownItems, addItem } = useCatalog()
   const [detailItem, setDetailItem] = useState(null)
@@ -135,10 +132,6 @@ export default function PublicProfile({ isSelf }) {
     .sort((a, b) => new Date(b.dateAdded || 0) - new Date(a.dateAdded || 0))
     .slice(0, 6)
 
-  // Archetype is derived from the Taste Calibrator (the owner's private data),
-  // so we only show it on the owner's own view — never for friends/strangers.
-  const archetype = isOwnProfile ? determineArchetype(profile) : null
-
   // Follow/Unfollow state when viewing someone else.
   const isFollowingThisUser = !isOwnProfile && otherProfile ? friendsApi.isFollowing(otherProfile.id) : false
   const handleFollow = () => {
@@ -192,26 +185,11 @@ export default function PublicProfile({ isSelf }) {
         {displayProfile.username && (
           <p className="text-sm text-text-muted">@{displayProfile.username}</p>
         )}
-        {archetype && (
-          <>
-            <div className="flex items-center justify-center gap-2 mt-3">
-              <span className="text-xl">{archetype.emoji}</span>
-              <span className="text-text-secondary font-medium">{archetype.name}</span>
-            </div>
-            <p className="text-sm text-text-muted mt-1 italic max-w-md mx-auto">{archetype.description}</p>
-          </>
-        )}
         {displayProfile.bio && (
           <p className="text-sm text-text-secondary mt-3 max-w-md mx-auto">{displayProfile.bio}</p>
         )}
 
-        {isOwnProfile && (
-          <div className="flex items-center justify-center gap-4 mt-4">
-            <Link to="/me?tab=taste" className="text-xs text-accent-primary hover:underline flex items-center gap-1">
-              <Settings size={12} /> Edit Taste Calibrator
-            </Link>
-          </div>
-        )}
+
 
         {!isOwnProfile && otherProfile && user && (
           <div className="flex items-center justify-center mt-4">
