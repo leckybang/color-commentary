@@ -47,9 +47,17 @@ export function computeYear(items = [], now = new Date()) {
   const rated = ranked.length
   const avg = rated ? ranked.reduce((s, i) => s + i.rating, 0) / rated : 0
 
+  // Finished but never rated, newest first: shown under the ranked list so
+  // the per-medium view accounts for everything you finished.
+  const unrated = finished
+    .filter((i) => !(i.rating > 0))
+    .sort((a, b) => finishedAt(b) - finishedAt(a))
+
   return {
     year,
     total: finished.length,
+    ranked,
+    unrated,
     byType,
     topThree: ranked.slice(0, 3),
     topTen: ranked.slice(0, 10),
