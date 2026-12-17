@@ -27,7 +27,13 @@ function titleWithSeason(item) {
 
 export default function YearInReview({ items, onOpenItem }) {
   const year = useMemo(() => computeYear(items), [items])
-  const [showTopTen, setShowTopTen] = useState(false)
+  // null = closed; 'all' or a media type = open with that filter.
+  const [view, setView] = useState(null)
+  const showTopTen = view !== null
+  const filterType = view && view !== 'all' ? view : null
+  const ranked = (filterType ? year.ranked.filter((i) => i.type === filterType) : year.ranked).slice(0, 10)
+  const unrated = filterType ? year.unrated.filter((i) => i.type === filterType) : year.unrated
+  const filterLabel = filterType ? countNoun(filterType, 2) : 'picks'
 
   return (
     <div className="ink-card bg-bg-secondary rounded-2xl p-5 mb-6">
@@ -38,7 +44,7 @@ export default function YearInReview({ items, onOpenItem }) {
         </div>
         {year.topTen.length > 0 && (
           <button
-            onClick={() => setShowTopTen(true)}
+            onClick={() => setView('all')}
             className="text-sm text-accent-primary hover:underline flex items-center gap-1"
           >
             Your top {Math.min(10, year.topTen.length)} <ArrowRight size={14} />
@@ -56,9 +62,13 @@ export default function YearInReview({ items, onOpenItem }) {
         {TYPE_ORDER.map(({ type, color }) => {
           const n = year.byType[type]
           return (
-            <div
+            <button
               key={type}
-              className="relative overflow-hidden rounded-xl p-2.5 border-[1.5px] border-text-primary"
+              type="button"
+              onClick={() => setView(type)}
+              disabled={n === 0}
+              title={n > 0 ? `See your ${year.year} ${countNoun(type, 2)}` : undefined}
+              className="relative overflow-hidden rounded-xl p-2.5 border-[1.5px] border-text-primary text-left transition-transform enabled:hover:-translate-y-0.5 enabled:active:scale-95 disabled:cursor-default"
               style={{ backgroundColor: `color-mix(in srgb, ${color} 16%, var(--color-bg-secondary))` }}
             >
               <span className="absolute top-0 right-0 w-3.5 h-3.5 rounded-bl-xl" style={{ backgroundColor: color }} aria-hidden="true" />
@@ -66,7 +76,7 @@ export default function YearInReview({ items, onOpenItem }) {
                 {n}
               </p>
               <p className="text-[10px] font-semibold text-text-secondary mt-1 leading-tight">{countNoun(type, n)}</p>
-            </div>
+            </button>
           )
         })}
       </div>
@@ -99,40 +109,94 @@ export default function YearInReview({ items, onOpenItem }) {
         <p className="text-xs text-text-muted italic">Rate what you finish and your favorites show up here.</p>
       ) : null}
 
-      <Modal isOpen={showTopTen} onClose={() => setShowTopTen(false)} title={`Your top ${Math.min(10, year.topTen.length)} of ${year.year}`} maxWidth="480px">
-        <ol className="space-y-2">
-          {year.topTen.map((it, idx) => (
-            <li key={it.id}>
+      <Modal
+        isOpen={showTopTen}
+        onClose={() => setView(null)}
+        title={`Your ${year.year} ${filterType ? countNoun(filterType, 2) : 'top ten'}`}
+        maxWidth="480px"
+      >
+        {/* Filter chips */}
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {[{ type: 'all', color: 'var(--color-accent-primary)' }, ...TYPE_ORDER].map(({ type, color }) => {
+            const active = view === type
+            const n = type === 'all' ? year.total : year.byType[type]
+            return (
               <button
-                onClick={() => {
-                  setShowTopTen(false)
-                  onOpenItem?.(it)
+                key={type}
+                type="button"
+                onClick={() => setView(type)}
+                disabled={n === 0}
+                className={`px-3 py-1.5 rounded-full text-xs border-[1.5px] transition-all disabled:opacity-35 ${active ? 'font-bold' : 'font-semibold hover:opacity-90'}`}
+                style={{
+                  color: type === 'all' ? 'var(--color-text-primary)' : color,
+                  backgroundColor: `color-mix(in srgb, ${color} ${active ? 22 : 8}%, var(--color-bg-secondary))`,
+                  borderColor: active ? `color-mix(in srgb, ${color} 55%, transparent)` : 'transparent',
                 }}
-                className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-bg-hover transition-colors text-left"
               >
-                <span className="text-2xl font-extrabold text-text-primary w-8 text-center shrink-0" style={{ fontFamily: 'var(--font-heading)' }}>
-                  {idx + 1}
-                </span>
-                <CoverArt title={it.title} type={it.type} creator={it.creator} coverUrl={it.coverUrl} size="sm" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-text-primary truncate">{titleWithSeason(it)}</p>
-                  <p className="text-xs text-text-muted truncate">
-                    {it.creator ? `${it.creator} · ` : ''}
-                    finished {finishedAt(it).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <StarRating rating={it.rating} readonly size={11} />
-                  <span className="text-xs font-semibold text-amber-500">{formatRating(it.rating)}</span>
-                </div>
+                {type === 'all' ? 'All' : countNoun(type, 2).replace(/^./, (c) => c.toUpperCase())}
+                <span className="ml-1 opacity-60">{n}</span>
               </button>
-            </li>
-          ))}
-        </ol>
-        {year.topTen.length < 10 && (
-          <p className="text-xs text-text-muted mt-4 text-center">
-            Only rated finishes make the list. Rate a few more to fill out your ten.
-          </p>
+            )
+          })}
+        </div>
+
+        {ranked.length > 0 ? (
+          <ol className="space-y-2">
+            {ranked.map((it, idx) => (
+              <li key={it.id}>
+                <button
+                  onClick={() => {
+                    setView(null)
+                    onOpenItem?.(it)
+                  }}
+                  className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-bg-hover transition-colors text-left"
+                >
+                  <span className="text-2xl font-extrabold text-text-primary w-8 text-center shrink-0" style={{ fontFamily: 'var(--font-heading)' }}>
+                    {idx + 1}
+                  </span>
+                  <CoverArt title={it.title} type={it.type} creator={it.creator} coverUrl={it.coverUrl} size="sm" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-text-primary truncate">{titleWithSeason(it)}</p>
+                    <p className="text-xs text-text-muted truncate">
+                      {it.creator ? `${it.creator} · ` : ''}
+                      finished {finishedAt(it).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <StarRating rating={it.rating} readonly size={11} />
+                    <span className="text-xs font-semibold text-amber-500">{formatRating(it.rating)}</span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-sm text-text-muted text-center py-4">No rated {filterLabel} yet this year.</p>
+        )}
+
+        {/* Everything else you finished in this view, so the count adds up. */}
+        {unrated.length > 0 && (
+          <div className="mt-5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-2">
+              Also finished, not rated ({unrated.length})
+            </p>
+            <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+              {unrated.map((it) => (
+                <button
+                  key={it.id}
+                  onClick={() => {
+                    setView(null)
+                    onOpenItem?.(it)
+                  }}
+                  className="w-20 shrink-0 text-left"
+                  title={it.title}
+                >
+                  <CoverArt title={it.title} type={it.type} creator={it.creator} coverUrl={it.coverUrl} size="md" />
+                  <p className="text-[10px] font-medium text-text-primary truncate mt-1">{titleWithSeason(it)}</p>
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       </Modal>
     </div>
